@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 17)
 
 # find_package(SDL2 REQUIRED)
 
-set(EXE_NAME "QMVEPlayer_Grok3")
+set(EXE_NAME "QMVEPlayer_Grok4")
 add_executable(${EXE_NAME})
 target_sources(
     ${EXE_NAME} PRIVATE

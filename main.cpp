@@ -56,13 +56,7 @@ int main(int argc, char* argv[]) {
             std::cout << "Found chunk - size: " << chunk_size << ", type: 0x" << std::hex << chunk_type << std::dec << std::endl;
 
             std::vector<uint8_t> chunk_data(chunk_size);
-            file.read(reinterpret_cast<char*>(chunk_data.data()), chunk_size);
-            std::streamsize read_count = file.gcount();
-            if (read_count != static_cast<std::streamsize>(chunk_size)) {
-                std::ostringstream oss;
-                oss << "Unexpected EOF in chunk data read: requested " << chunk_size << ", read " << read_count;
-                throw std::runtime_error(oss.str());
-            }
+            read_bytes(file, chunk_data, chunk_size);
 
             if (chunk_type == 0x0002) {
                 init_chunk_data = std::move(chunk_data);

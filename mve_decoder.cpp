@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 #include <sstream>
+#include <iostream>
+#include <iomanip>
 
 uint16_t read_u16_le(std::istream& is) {
     uint8_t b0, b1;
@@ -19,8 +21,12 @@ uint32_t read_u32_le(std::istream& is) {
 
 void read_bytes(std::istream& is, std::vector<uint8_t>& buf, size_t n) {
     buf.resize(n);
-    if (!is.read(reinterpret_cast<char*>(buf.data()), n)) {
-        throw std::runtime_error("Unexpected EOF in read_bytes");
+    is.read(reinterpret_cast<char*>(buf.data()), n);
+    std::streamsize read_count = is.gcount();
+    if (read_count != static_cast<std::streamsize>(n)) {
+        std::ostringstream oss;
+        oss << "Unexpected EOF in read_bytes: requested " << n << ", read " << read_count;
+        throw std::runtime_error(oss.str());
     }
 }
 
@@ -38,6 +44,11 @@ VideoInitResult process_video_init_chunk(const std::vector<uint8_t>& chunk_data)
         uint8_t op_ver = static_cast<uint8_t>(iss.get());
         size_t data_size = op_length - 2;
         processed += 4 + op_length;  // Track total processed (for validation).
+
+        // Debug print for opcode details
+        std::cout << "Opcode: 0x" << std::hex << static_cast<int>(op_type)
+                  << ", Version: " << static_cast<int>(op_ver)
+                  << ", Length: " << op_length << std::dec << std::endl;
 
         std::vector<uint8_t> op_data;
         read_bytes(iss, op_data, data_size);
