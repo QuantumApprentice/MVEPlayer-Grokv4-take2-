@@ -5,6 +5,7 @@
 #include <fstream>
 #include <string>
 #include <algorithm>  // For std::equal
+#include <sstream>    // For std::ostringstream
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -48,23 +49,45 @@ int main(int argc, char* argv[]) {
             throw std::runtime_error("Invalid MVE file header");
         }
         std::cout << "Header matched successfully." << std::endl;
+        std::cout << "Position after header: " << file.tellg() << std::endl;
 
         // Read and skip the 6-byte parameters (3 words: 001a 0100 1133)
         std::vector<uint8_t> params(6);
         read_bytes(file, params, 6);
         std::cout << "Params read successfully." << std::endl;
+        std::cout << "Position after params: " << file.tellg() << std::endl;
 
         // Find the video init chunk (type 0x0002)
         std::vector<uint8_t> init_chunk_data;
         bool found = false;
         while (true) {
-            uint16_t chunk_size = read_u16_le(file);
-            uint16_t chunk_type = read_u16_le(file);
+            uint8_t size_b0, size_b1;
+            file.read(reinterpret_cast<char*>(&size_b0), 1);
+            file.read(reinterpret_cast<char*>(&size_b1), 1);
+            if (!file) throw std::runtime_error("Failed to read chunk size bytes");
+            uint16_t chunk_size = size_b0 | (static_cast<uint16_t>(size_b1) << 8);
+            std::cout << "Chunk size bytes: 0x" << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(size_b0)
+                      << " 0x" << std::setw(2) << std::setfill('0') << static_cast<int>(size_b1) << std::dec << std::endl;
+
+            uint8_t type_b0, type_b1;
+            file.read(reinterpret_cast<char*>(&type_b0), 1);
+            file.read(reinterpret_cast<char*>(&type_b1), 1);
+            if (!file) throw std::runtime_error("Failed to read chunk type bytes");
+            uint16_t chunk_type = type_b0 | (static_cast<uint16_t>(type_b1) << 8);
+            std::cout << "Chunk type bytes: 0x" << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(type_b0)
+                      << " 0x" << std::setw(2) << std::setfill('0') << static_cast<int>(type_b1) << std::dec << std::endl;
 
             std::cout << "Found chunk - size: " << chunk_size << ", type: 0x" << std::hex << chunk_type << std::dec << std::endl;
+            std::cout << "Position before reading chunk data: " << file.tellg() << std::endl;
 
             std::vector<uint8_t> chunk_data(chunk_size);
-            read_bytes(file, chunk_data, chunk_size);
+            file.read(reinterpret_cast<char*>(chunk_data.data()), chunk_size);
+            std::streamsize read_count = file.gcount();
+            if (read_count != static_cast<std::streamsize>(chunk_size)) {
+                std::ostringstream oss;
+                oss << "Unexpected EOF in chunk data read: requested " << chunk_size << ", read " << read_count;
+                throw std::runtime_error(oss.str());
+            }
 
             if (chunk_type == 0x0002) {
                 init_chunk_data = std::move(chunk_data);
