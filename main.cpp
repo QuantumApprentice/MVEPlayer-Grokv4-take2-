@@ -19,6 +19,13 @@ int main(int argc, char* argv[]) {
     }
 
     try {
+        // Compute and print file size for diagnosis
+        std::streampos original_pos = file.tellg();
+        file.seekg(0, std::ios::end);
+        std::streampos file_size = file.tellg();
+        file.seekg(original_pos, std::ios::beg);
+        std::cout << "File size: " << file_size << " bytes" << std::endl;
+
         // Read and verify header (20 bytes)
         std::vector<uint8_t> header(20);
         file.read(reinterpret_cast<char*>(header.data()), 20);
@@ -40,25 +47,21 @@ int main(int argc, char* argv[]) {
             std::cerr << std::dec << std::endl;
             throw std::runtime_error("Invalid MVE file header");
         }
+        std::cout << "Header matched successfully." << std::endl;
 
         // Read and skip the 6-byte parameters (3 words: 001a 0100 1133)
         std::vector<uint8_t> params(6);
         read_bytes(file, params, 6);
-        // Optional: Verify params == {0x1A, 0x00, 0x00, 0x01, 0x33, 0x11} but skip for now
+        std::cout << "Params read successfully." << std::endl;
 
         // Find the video init chunk (type 0x0002)
         std::vector<uint8_t> init_chunk_data;
         bool found = false;
-        while (file) {
-            uint16_t chunk_size;
-            file.read(reinterpret_cast<char*>(&chunk_size), sizeof(uint16_t));
-            if (file.eof()) break;
-            if (!file) throw std::runtime_error("Failed to read chunk size");
-
-            chunk_size = (static_cast<uint16_t>(reinterpret_cast<uint8_t*>(&chunk_size)[0]) |
-                          (static_cast<uint16_t>(reinterpret_cast<uint8_t*>(&chunk_size)[1]) << 8));  // LE fix if needed, but on LE system ok
-
+        while (true) {
+            uint16_t chunk_size = read_u16_le(file);
             uint16_t chunk_type = read_u16_le(file);
+
+            std::cout << "Found chunk - size: " << chunk_size << ", type: 0x" << std::hex << chunk_type << std::dec << std::endl;
 
             std::vector<uint8_t> chunk_data(chunk_size);
             read_bytes(file, chunk_data, chunk_size);
