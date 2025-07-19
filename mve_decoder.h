@@ -1,4 +1,3 @@
-// mve_decoder.h
 #ifndef MVE_DECODER_H
     #define MVE_DECODER_H
     

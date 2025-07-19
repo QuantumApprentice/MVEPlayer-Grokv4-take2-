@@ -1,10 +1,10 @@
-// main.cpp
 #include "mve_decoder.h"
 
 #include <iostream>
 #include <iomanip>  // For hex output
 #include <fstream>
 #include <string>
+#include <algorithm>  // For std::equal
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -20,27 +20,41 @@ int main(int argc, char* argv[]) {
 
     try {
         // Read and verify header (20 bytes)
-        std::string header_str(20, '\0');
-        file.read(&header_str[0], 20);
-        if (header_str != "Interplay MVE File\x1A\x00") {
+        std::vector<uint8_t> header(20);
+        file.read(reinterpret_cast<char*>(header.data()), 20);
+        if (file.gcount() != 20) {
+            throw std::runtime_error("Failed to read full header: file too short or read error");
+        }
+
+        const uint8_t expected_header[20] = {
+            'I', 'n', 't', 'e', 'r', 'p', 'l', 'a', 'y', ' ',
+            'M', 'V', 'E', ' ', 'F', 'i', 'l', 'e', 0x1A, 0x00
+        };
+
+        if (!std::equal(header.begin(), header.end(), expected_header)) {
+            // Print hex dump for debug
+            std::cerr << "Read header hex dump: ";
+            for (uint8_t byte : header) {
+                std::cerr << "0x" << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(byte) << " ";
+            }
+            std::cerr << std::dec << std::endl;
             throw std::runtime_error("Invalid MVE file header");
         }
 
-        // Read and verify/skip the 6-byte parameters (3 words: 001a 0100 1133 LE)
+        // Read and skip the 6-byte parameters (3 words: 001a 0100 1133)
         std::vector<uint8_t> params(6);
         read_bytes(file, params, 6);
-        // Optional: Verify if (params == {0x1A, 0x00, 0x00, 0x01, 0x33, 0x11}) but skip for now
+        // Optional: Verify params == {0x1A, 0x00, 0x00, 0x01, 0x33, 0x11} but skip for now
 
         // Find the video init chunk (type 0x0002)
         std::vector<uint8_t> init_chunk_data;
         bool found = false;
         while (file) {
             uint16_t chunk_size;
-            file.read(reinterpret_cast<char*>(&chunk_size), sizeof(uint16_t));  // Direct read for simplicity
+            file.read(reinterpret_cast<char*>(&chunk_size), sizeof(uint16_t));
             if (file.eof()) break;
             if (!file) throw std::runtime_error("Failed to read chunk size");
 
-            // Since read_u16_le uses istream, but to handle direct:
             chunk_size = (static_cast<uint16_t>(reinterpret_cast<uint8_t*>(&chunk_size)[0]) |
                           (static_cast<uint16_t>(reinterpret_cast<uint8_t*>(&chunk_size)[1]) << 8));  // LE fix if needed, but on LE system ok
 

@@ -1,4 +1,3 @@
-// mve_decoder.cpp
 #include "mve_decoder.h"
 
 #include <stdexcept>
