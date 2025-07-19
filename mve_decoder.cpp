@@ -36,14 +36,14 @@ VideoInitResult process_video_init_chunk(const std::vector<uint8_t>& chunk_data)
 
     size_t processed = 0;
     while (processed < chunk_data.size()) {
-        uint32_t op_length = read_u32_le(iss);
+        uint16_t op_length = read_u16_le(iss);
         if (op_length < 2) {
             throw std::runtime_error("Invalid opcode length");
         }
         uint8_t op_type = static_cast<uint8_t>(iss.get());
         uint8_t op_ver = static_cast<uint8_t>(iss.get());
         size_t data_size = op_length - 2;
-        processed += 4 + op_length;  // Track total processed (for validation).
+        processed += 2 + op_length;  // Track total processed (for validation).
 
         // Debug print for opcode details
         std::cout << "Opcode: 0x" << std::hex << static_cast<int>(op_type)
