@@ -25,6 +25,7 @@ int main(int argc, char* argv[]) {
         file.seekg(0, std::ios::end);
         std::streampos file_size = file.tellg();
         file.seekg(original_pos, std::ios::beg);
+        file.clear();  // Clear any EOF/fail flags after seeking to end
         std::cout << "File size: " << file_size << " bytes" << std::endl;
 
         // Read and verify header (20 bytes)
