@@ -1,11 +1,10 @@
+// mve_decoder.cpp
 #include "mve_decoder.h"
 
-#include <istream>
-#include <sstream>
 #include <stdexcept>
+#include <sstream>
 
-// Helper functions for little-endian reads (local to implementation).
-static uint16_t read_u16_le(std::istream& is) {
+uint16_t read_u16_le(std::istream& is) {
     uint8_t b0, b1;
     if (!is.read(reinterpret_cast<char*>(&b0), 1) || !is.read(reinterpret_cast<char*>(&b1), 1)) {
         throw std::runtime_error("Unexpected EOF in read_u16_le");
@@ -13,13 +12,13 @@ static uint16_t read_u16_le(std::istream& is) {
     return static_cast<uint16_t>(b0) | (static_cast<uint16_t>(b1) << 8);
 }
 
-static uint32_t read_u32_le(std::istream& is) {
+uint32_t read_u32_le(std::istream& is) {
     uint16_t low = read_u16_le(is);
     uint16_t high = read_u16_le(is);
     return static_cast<uint32_t>(low) | (static_cast<uint32_t>(high) << 16);
 }
 
-static void read_bytes(std::istream& is, std::vector<uint8_t>& buf, size_t n) {
+void read_bytes(std::istream& is, std::vector<uint8_t>& buf, size_t n) {
     buf.resize(n);
     if (!is.read(reinterpret_cast<char*>(buf.data()), n)) {
         throw std::runtime_error("Unexpected EOF in read_bytes");
