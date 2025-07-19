@@ -46,11 +46,15 @@ int main(int argc, char* argv[]) {
         std::vector<uint8_t> params(6);
         read_bytes(file, params, 6);
 
-        // Find the video init chunk (type 0x0002)
-        std::vector<uint8_t> init_chunk_data;
-        bool found = false;
+        // Loop through all chunks in the file
         while (true) {
-            uint16_t chunk_size = read_u16_le(file);
+            // Read chunk size; break on failure/EOF
+            uint16_t chunk_size;
+            try {
+                chunk_size = read_u16_le(file);
+            } catch (...) {
+                break;  // End of file reached
+            }
             uint16_t chunk_type = read_u16_le(file);
 
             std::cout << "Found chunk - size: " << chunk_size << ", type: 0x" << std::hex << chunk_type << std::dec << std::endl;
@@ -58,39 +62,32 @@ int main(int argc, char* argv[]) {
             std::vector<uint8_t> chunk_data(chunk_size);
             read_bytes(file, chunk_data, chunk_size);
 
+            // Process if it's the video init chunk (type 0x0002); can add other handlers later
             if (chunk_type == 0x0002) {
-                init_chunk_data = std::move(chunk_data);
-                found = true;
-                break;  // Assuming first one; process only this for now
+                VideoInitResult result = process_video_init_chunk(chunk_data);
+
+                std::cout << "Video Initialization Results:" << std::endl;
+                std::cout << "Width: " << result.width << std::endl;
+                std::cout << "Height: " << result.height << std::endl;
+                std::cout << "Buffer Count: " << result.buffer_count << std::endl;
+                std::cout << "True Color: " << (result.true_color ? "Yes" : "No") << std::endl;
+                std::cout << "Video Flags: " << result.video_flags << std::endl;
+                std::cout << "Palette Size: " << result.palette.size() << std::endl;
+                if (!result.palette.empty()) {
+                    std::cout << "First Palette Entry: R=" << static_cast<int>(result.palette[0].r)
+                              << ", G=" << static_cast<int>(result.palette[0].g)
+                              << ", B=" << static_cast<int>(result.palette[0].b) << std::endl;
+                    std::cout << "Last Palette Entry: R=" << static_cast<int>(result.palette.back().r)
+                              << ", G=" << static_cast<int>(result.palette.back().g)
+                              << ", B=" << static_cast<int>(result.palette.back().b) << std::endl;
+                }
+                std::cout << "Unknown 0x15 Data: ";
+                for (uint8_t byte : result.unknown_0x15_data) {
+                    std::cout << "0x" << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(byte) << " ";
+                }
+                std::cout << std::dec << std::endl;  // Reset to decimal.
             }
         }
-
-        if (!found) {
-            throw std::runtime_error("Video init chunk (type 0x0002) not found in file");
-        }
-
-        VideoInitResult result = process_video_init_chunk(init_chunk_data);
-
-        std::cout << "Video Initialization Results:" << std::endl;
-        std::cout << "Width: " << result.width << std::endl;
-        std::cout << "Height: " << result.height << std::endl;
-        std::cout << "Buffer Count: " << result.buffer_count << std::endl;
-        std::cout << "True Color: " << (result.true_color ? "Yes" : "No") << std::endl;
-        std::cout << "Video Flags: " << result.video_flags << std::endl;
-        std::cout << "Palette Size: " << result.palette.size() << std::endl;
-        if (!result.palette.empty()) {
-            std::cout << "First Palette Entry: R=" << static_cast<int>(result.palette[0].r)
-                      << ", G=" << static_cast<int>(result.palette[0].g)
-                      << ", B=" << static_cast<int>(result.palette[0].b) << std::endl;
-            std::cout << "Last Palette Entry: R=" << static_cast<int>(result.palette.back().r)
-                      << ", G=" << static_cast<int>(result.palette.back().g)
-                      << ", B=" << static_cast<int>(result.palette.back().b) << std::endl;
-        }
-        std::cout << "Unknown 0x15 Data: ";
-        for (uint8_t byte : result.unknown_0x15_data) {
-            std::cout << "0x" << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(byte) << " ";
-        }
-        std::cout << std::dec << std::endl;  // Reset to decimal.
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << std::endl;
         return 1;
